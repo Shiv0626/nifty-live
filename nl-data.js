@@ -137,12 +137,34 @@ function ltp(sym){
     return Object.assign(base,{quote:qt})}
   return Object.assign(base,{quotes:lt.quotes||{}});
 }
+function liveVariantOption(sym){
+  const vp=((bundle.dash||{}).variant_pages||{}).variants||{};
+  const live=/^(OPEN|LIVE|ENTERED|T1_DONE|PARTIAL)$/i;
+  for(const name of Object.keys(vp)){
+    const rows=(vp[name]&&vp[name].live)||[];
+    for(const r of rows){
+      if(!r||String(r.symbol||"").toUpperCase()!==sym) continue;
+      if(!live.test(String(r.status||"OPEN"))) continue;
+      if(!r.contract) continue;
+      const entry=r.entry!=null?r.entry:r.fill;
+      if(entry==null||r.sl==null||r.t1==null) continue;
+      const levels={entry,sl:r.sl,t1:r.t1}; if(r.t2!=null) levels.t2=r.t2;
+      return {contract:String(r.contract).toUpperCase(),levels,side:r.side||r.direction,lot:r.lot||r.lots};
+    }
+  }
+  return null;
+}
 function option(sym,typ,tf){
   sym=String(sym||"").toUpperCase();const o=(bundle.options||{})[sym]||{},a=o.atm||{};
   const setup=(((bundle.dash||{}).setups||{}).setups||[]).find(s=>String(s.symbol).toUpperCase()===sym)||{};
   let contract=null,levels=null,source=null;
   if(o.contract&&!typ){contract=o.contract;levels=o.levels;source="setup"}
   else{const nat=setup.side==="SHORT"?"PE":"CE";typ=(typ||nat).toUpperCase();contract=a[typ]||null;source="atm"}
+  // Active variant/MECH (or official) paper entry: fill premium levels if the feed has the live row
+  if(!typ && (!levels||levels.entry==null)){
+    const vo=liveVariantOption(sym);
+    if(vo){contract=vo.contract;levels=vo.levels;source="setup"}
+  }
   const d={symbol:sym,side:setup.side||null,contract,type:(contract||"").slice(-2)||typ,source,levels,atm:o.atm||null,tf,grade:setup.grade,status:setup.status,trigger:setup.triggerText,lot:o.lot};
   if(!contract)return Object.assign(d,{bars:[],ltp:null,pending:true});
   const c=candles(contract,tf);d.bars=c.bars;d.updated=c.updated;d.ltp=ltp(contract);return d;

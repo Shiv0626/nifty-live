@@ -101,44 +101,66 @@ const LIVE_ST=/^(OPEN|LIVE|ENTERED|T1_DONE|PARTIAL)$/i;
 function isLiveRow(r){
   return !!r && LIVE_ST.test(String(r.status||"OPEN"));
 }
+function isOptionSym(sym){
+  return /\d(CE|PE)$/i.test(String(sym||""));
+}
 function liveRowsFor(v, sym){
   const want=String(sym||"").toUpperCase();
-  return (v&&v.live||[]).filter(r=>String(r.symbol||"").toUpperCase()===want && isLiveRow(r));
-}
-function livePriceSet(rows){
-  const prices=new Set();
-  (rows||[]).forEach(r=>{
-    [r.spot_entry,r.entry,r.fill,r.spot_sl,r.sl,r.orig_sl,r.spot_t1,r.t1,r.spot_t2,r.t2,r.level,r.iceberg_level].forEach(p=>{
-      if(p!=null&&!isNaN(Number(p))) prices.add(Number(p));
-    });
+  return (v&&v.live||[]).filter(r=>{
+    if(!isLiveRow(r)) return false;
+    const s=String(r.symbol||"").toUpperCase();
+    const c=String(r.contract||"").toUpperCase();
+    return s===want || c===want;
   });
-  return prices;
+}
+function premiumLevels(r){
+  return {entry:r.entry!=null?r.entry:r.fill, sl:r.sl, t1:r.t1, t2:r.t2};
+}
+function spotLevels(r){
+  return {entry:r.spot_entry, sl:r.spot_sl, t1:r.spot_t1, t2:r.spot_t2};
+}
+function marksFromLevels(sym, r, lv){
+  const t=r.time_ist||r.time||"";
+  const st=r.status||"OPEN";
+  const out=[];
+  const add=(kind,price,label)=>{if(price!=null&&!isNaN(Number(price))) out.push({symbol:sym,kind,price:Number(price),time:t,status:st,label});};
+  add("entry",lv.entry,"E"); add("sl",lv.sl,"SL"); add("t1",lv.t1,"T1"); add("t2",lv.t2,"T2");
+  return out;
 }
 function liveMarks(v, sym){
+  // Only while a trade is actively running on this symbol/contract. No closed overlays.
   const rows=liveRowsFor(v, sym);
   if(!rows.length) return [];
-  const prices=livePriceSet(rows);
   const want=String(sym||"").toUpperCase();
+  const opt=isOptionSym(want);
+  const out=[];
+  rows.forEach(r=>{
+    const lv=opt?premiumLevels(r):spotLevels(r);
+    marksFromLevels(want,r,lv).forEach(m=>out.push(m));
+  });
+  if(out.length) return out;
+  // fallback to feed marks (already live-only after 30 Nov)
   return (v.marks||[]).filter(m=>{
     if(!m||m.price==null) return false;
     if(String(m.symbol||"").toUpperCase()!==want) return false;
-    if(m.status&&!LIVE_ST.test(m.status)) return false;
-    return !prices.size||prices.has(Number(m.price));
+    return !m.status||LIVE_ST.test(m.status);
   });
 }
 function liveLineParams(v, sym){
   const r=liveRowsFor(v, sym)[0];
   if(!r) return {};
+  const want=String(sym||"").toUpperCase();
+  const lv=isOptionSym(want)?premiumLevels(r):spotLevels(r);
   const extra={};
-  const entry=r.spot_entry!=null?r.spot_entry:(r.entry!=null?r.entry:r.fill);
-  const sl=r.spot_sl!=null?r.spot_sl:(r.orig_sl!=null?r.orig_sl:r.sl);
-  const t1=r.spot_t1!=null?r.spot_t1:r.t1;
-  const t2=r.spot_t2!=null?r.spot_t2:r.t2;
-  if(entry!=null) extra.entry=entry;
-  if(sl!=null) extra.sl=sl;
-  if(t1!=null) extra.t1=t1;
-  if(t2!=null) extra.t2=t2;
+  if(lv.entry!=null) extra.entry=lv.entry;
+  if(lv.sl!=null) extra.sl=lv.sl;
+  if(lv.t1!=null) extra.t1=lv.t1;
+  if(lv.t2!=null) extra.t2=lv.t2;
   return extra;
+}
+function liveContract(v, sym){
+  const r=liveRowsFor(v, sym)[0]||((v&&v.live)||[]).filter(isLiveRow).find(x=>String(x.symbol||"").toUpperCase()===String(sym||"").toUpperCase());
+  return r&&r.contract?String(r.contract).toUpperCase():"";
 }
 
 function cardHtml(v, href){
@@ -248,8 +270,13 @@ function renderChartBox(v, sym){
 
 function fillSymSel(v, current){
   const sel=$("symSel"); if(!sel) return;
-  const syms=v.symbols&&v.symbols.length?v.symbols.slice():[v.chart_symbol||"NIFTY"];
-  if(!syms.includes(current)) syms.unshift(current);
+  const syms=(v.symbols&&v.symbols.length?v.symbols.slice():[v.chart_symbol||"NIFTY"]).slice();
+  (v.live||[]).forEach(r=>{
+    if(!isLiveRow(r)||!r.contract) return;
+    const c=String(r.contract).toUpperCase();
+    if(c&&!syms.includes(c)) syms.push(c);
+  });
+  if(current&&!syms.includes(current)) syms.unshift(current);
   sel.innerHTML=syms.map(s=>`<option value="${esc(s)}"${s===current?" selected":""}>${esc(s)}</option>`).join("");
 }
 
@@ -302,9 +329,33 @@ function fullChartHref(sym, extra){
 }
 function bindOpenChart(v, sym){
   const a=$("openChart");
-  if(!a||!sym) return;
-  a.href=fullChartHref(sym, liveLineParams(v||{}, sym));
-  a.style.display="";
+  if(a&&sym){
+    a.href=fullChartHref(sym, liveLineParams(v||{}, sym));
+    a.style.display="";
+  }
+  let opt=$("openOptChart");
+  const cc=liveContract(v||{}, sym);
+  if(cc){
+    if(!opt){
+      const box=a&&a.parentNode;
+      opt=document.createElement("a");
+      opt.className="b"; opt.id="openOptChart"; opt.textContent="Option chart";
+      if(box) box.appendChild(opt);
+    }
+    const pub=/\/public\//.test(location.pathname);
+    const extra=Object.assign({}, liveLineParams(v||{}, cc));
+    if(!pub) extra.tab="option";
+    // public chart-view has no option tab: open the contract with premium lines
+    opt.href=fullChartHref(pub?cc:((/^[A-Z0-9&-]{1,32}$/.test(sym)&&!isOptionSym(sym))?sym:cc), extra);
+    if(!pub && !isOptionSym(sym)){
+      // private chart.html Option tab keys off the underlying symbol + /api/option
+      opt.href=fullChartHref(String((liveRowsFor(v,sym)[0]||{}).symbol||sym).toUpperCase(), Object.assign({tab:"option"}, extra));
+    }
+    opt.style.display="";
+  }else if(opt){
+    opt.style.display="none";
+    opt.removeAttribute("href");
+  }
 }
 
 window.variantCards=function(baseHref){
