@@ -220,3 +220,7 @@ table{width:100%;border-collapse:collapse;font-size:11px;font-family:var(--mono)
 
 .srcb{font-size:10px;letter-spacing:.06em;padding:2px 7px;border-radius:5px;border:1px solid currentColor;white-space:nowrap}
 .srcb.ok{color:var(--green,#00E5A0)}.srcb.bad{color:#fff;background:#b3122e;border-color:#ff2d55}.srcb.warn{color:var(--amber,#F5A623)}
+/* 30 Nov 2026: 10-12 entry-window booked P&L line */
+.ewLine{font-size:11px;margin:3px 0 5px;padding:3px 6px;border:1px dashed rgba(245,166,35,.55);border-radius:6px;white-space:normal;line-height:1.35}
+.ewTag{color:#F5A623;font-weight:600;letter-spacing:.03em}
+.ewS{font-size:11px;color:#F5A623}
