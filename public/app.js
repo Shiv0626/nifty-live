@@ -10,7 +10,7 @@ const tv=s=>"https://www.tradingview.com/chart/?symbol="+encodeURIComponent(s===
 const ON_PUBLIC=/\/public\//.test(location.pathname);
 function rememberedKey(){
   if(K) return K;
-  try{const s=localStorage.getItem("nl_k")||"";if(s&&/^[0-9a-f]{16,64}$/.test(s)) return s}catch(e){}
+  try{const s=String(localStorage.getItem("nl_k")||"").replace(/\s+/g,"").toLowerCase();if(/^[0-9a-f]{16,64}$/.test(s)) return s}catch(e){}
   return "";
 }
 const lc=(s,opt)=>{

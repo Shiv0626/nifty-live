@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <meta name="theme-color" content="#131722"/>
-<script>(function(){try{var u=new URL(location.href),k=u.searchParams.get('k');if(k){localStorage.setItem('nl_k',k)}else if(u.searchParams.get('nokey')!=='1'){var s=localStorage.getItem('nl_k');if(s&&/^[0-9a-f]{16,64}$/.test(s)){u.searchParams.set('k',s);history.replaceState(null,'',u.toString())}}}catch(e){}})()</script>
+<script>(function(){function nk(x){x=String(x||'').replace(/\s+/g,'').toLowerCase();return /^[0-9a-f]{16,64}$/.test(x)?x:''};try{var u=new URL(location.href),k=nk(u.searchParams.get('k'));if(k){localStorage.setItem('nl_k',k);if(u.searchParams.get('k')!==k){u.searchParams.set('k',k);history.replaceState(null,'',u.toString())}}else if(u.searchParams.get('nokey')!=='1'){var s=nk(localStorage.getItem('nl_k'));if(s){localStorage.setItem('nl_k',s);u.searchParams.set('k',s);history.replaceState(null,'',u.toString())}}}catch(e){}})()</script>
 <title>Variant · paper</title>
 <link rel="stylesheet" href="app.css?v=3"/>
 <link rel="stylesheet" href="iceberg-page.css?v=1"/>
@@ -41,7 +41,7 @@
   <div class="foot"><span>GitHub data ~30s · IST · paper/demo only</span></div>
  </div>
 </div>
-<script src="nl-data.js?v=6"></script>
+<script src="nl-data.js?v=7"></script>
 <script src="lightweight-charts.standalone.production.js"></script>
 <script src="variant-page.js?v=10"></script>
 </body></html>

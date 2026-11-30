@@ -8,7 +8,7 @@ const q=new URLSearchParams(location.search);
 const REPO="Shiv0626/nifty-live",RAW="https://raw.githubusercontent.com/"+REPO+"/",BR=(q.get("br")==="live_test"?"live_test":"live"),API="https://api.github.com/repos/"+REPO;
 const JSD="https://cdn.jsdelivr.net/gh/"+REPO+"@";
 const ON_CHART=/chart\.html$/i.test(location.pathname);
-const K=q.get("k")||(function(){try{return localStorage.getItem("nl_k")||""}catch(e){return ""}})();
+const K=(function(){function nk(x){x=String(x||"").replace(/\s+/g,"").toLowerCase();return /^[0-9a-f]{16,64}$/.test(x)?x:""}try{return nk(q.get("k"))||nk(localStorage.getItem("nl_k"))}catch(e){return ""}})();
 const NOTUN=q.get("noTunnel")==="1"||q.get("forceFallback")==="1";
 const LAG=10;               // seconds after a bucket starts before we ask for it (push takes ~2-4s)
 let Bs=30,SLOWs=300;        // updated from bundle
