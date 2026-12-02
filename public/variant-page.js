@@ -178,8 +178,8 @@ function cardHtml(v, href){
     ${svg}
     <div class="iceVarMeta">${esc(sym)} · 5m · WATCH ${nw} · LIVE ${nl} · CLOSED today ${nc}</div>
     <div class="iceVarStats">
-      <span>TODAY <b class="${cl(pnlOf(st))}">₹${sg(pnlOf(st),0)} / ${sg(rOf(st),2)}R</b></span>
-      <span>ALL <b class="${cl(allPnl(st))}">₹${sg(allPnl(st),0)} / ${sg(allR(st),2)}R</b></span>
+      <span>TODAY (entries 9–12) <b class="${cl(pnlOf(st))}">₹${sg(pnlOf(st),0)} / ${sg(rOf(st),2)}R</b></span>
+      <span>ALL (entries 9–12) <b class="${cl(allPnl(st))}">₹${sg(allPnl(st),0)} / ${sg(allR(st),2)}R</b></span>
     </div>
   </a>`;
 }
@@ -222,8 +222,8 @@ function renderSections(v){
 function renderStats(v){
   const st=v.stats||{};
   $("stats").innerHTML=`
-    <div class="box"><div class="k">TODAY · booked</div><div class="v ${cl(pnlOf(st))}">₹${sg(pnlOf(st),0)} <span style="font-size:12px">/ ${sg(rOf(st),2)}R</span></div></div>
-    <div class="box"><div class="k">ALL · booked</div><div class="v ${cl(allPnl(st))}">₹${sg(allPnl(st),0)} <span style="font-size:12px">/ ${sg(allR(st),2)}R</span></div></div>
+    <div class="box"><div class="k">TODAY · P&amp;L (entries 9-12)</div><div class="v ${cl(pnlOf(st))}">₹${sg(pnlOf(st),0)} <span style="font-size:12px">/ ${sg(rOf(st),2)}R</span></div></div>
+    <div class="box"><div class="k">ALL · P&amp;L (entries 9-12)</div><div class="v ${cl(allPnl(st))}">₹${sg(allPnl(st),0)} <span style="font-size:12px">/ ${sg(allR(st),2)}R</span></div></div>
     <div class="box"><div class="k">WATCH / LIVE</div><div class="v">${(v.watch||[]).length} / ${(v.live||[]).length}</div></div>
     <div class="box"><div class="k">CLOSED TODAY</div><div class="v">${(v.closed_today||[]).length}</div></div>`;
   const desc=$("varDesc");

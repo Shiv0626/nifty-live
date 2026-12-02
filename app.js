@@ -6,19 +6,16 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",
 const f=(n,d=2)=>n==null||isNaN(n)?"—":Number(n).toLocaleString("en-IN",{minimumFractionDigits:d,maximumFractionDigits:d});
 const sg=(n,d=2)=>n==null?"—":(n>0?"+":"")+f(n,d);
 const cl=v=>v>0?"g":v<0?"p":"dm";
-/* 30 Nov 2026 (user t969u/t971u): 10:00-12:00 IST entry-window booked P&L beside the full booked total.
-   Source: live/entry_window_pnl.json (closed trades only; no open/unrealised P&L). Same gross/net basis as each card. */
-function EWJ(){return (D&&D.entry_window_pnl)||(D&&D.state&&D.state.entry_window_pnl)||null}
-function EWB(n){const e=EWJ();return (e&&e.books&&e.books[n])||null}
-function ewPk(x,mode){x=x||{};return mode==="net"?[x.net,x.r_net]:[x.gross,x.r_gross]}
-function ewAsOf(){const e=EWJ();return e&&e.asof?String(e.asof).slice(11,16)+" IST":""}
-function ewLine(n,mode,extra){
- const b=EWB(n); if(!b||!b.inside) return "";
- const [ip,ir]=ewPk(b.inside,mode),[ap,ar]=ewPk(b.all,mode),ti=(b.today||{}).inside||{},[tp]=ewPk(ti,mode);
- const both=mode==="gross"&&b.inside.net!=null&&Math.abs((b.inside.net||0)-(b.inside.gross||0))>0.005;
- return `<div class="ewLine"><span class="ewTag">10–12 entry</span> <b class="${cl(ip)}">₹${sg(ip,0)} / ${sg(ir)}R</b> <span class="dm">${mode}</span>${both?` <span class="dm">(net ₹${sg(b.inside.net,0)} / ${sg(b.inside.r_net)}R)</span>`:""} · ${b.inside.n} trades ${b.inside.wins}W/${b.inside.losses}L · today ₹${sg(tp,0)} (${ti.n||0}) <span class="dm">· poora booked ₹${sg(ap,0)} / ${sg(ar)}R (${b.all.n}) · closed only · ${esc(ewAsOf())}</span>${extra?`<div class="dm">${extra}</div>`:""}</div>`;
+/* 2 Dec 2026 (user t1057u/t1058u): EVERY P&L figure on this page is already filtered (server-side, display-only) to closed trades
+   whose ENTRY fill time is 09:00-12:00 IST (all dates). BTST/STBT is off and has no P&L anywhere. D.display_window carries the label. */
+function DWJ(){return (D&&D.display_window)||(D&&D.state&&D.state.display_window)||null}
+function DWT(){const d=DWJ();const h=x=>String(x).replace(/^0/,"").replace(/:00$/,"");return d&&d.from&&d.to?`${h(d.from)}–${h(d.to)}`:"9–12"}
+function DWL(){const d=DWJ();return (d&&d.label)||"P&L (entries 9-12)"}
+function ewLine(){
+ const d=DWJ(); if(d&&d.error) return `<div class="ewLine"><span class="ewTag">${esc(DWL())}</span> <span class="dm">filter error - P&amp;L hidden</span></div>`;
+ return `<div class="ewLine"><span class="ewTag">${esc(DWL())}</span> <span class="dm">sirf entry ${DWT()} IST wale booked (closed) trades · baaki sab hata diya</span></div>`;
 }
-function ewShort(n,mode){const b=EWB(n);if(!b||!b.inside)return "";const [ip,ir]=ewPk(b.inside,mode);return `<br><span class="ewS">10–12 entry <b class="${cl(ip)}">₹${sg(ip,0)} / ${sg(ir)}R</b> (${b.inside.n})</span>`}
+function ewShort(){return ""}
 const tv=s=>"https://www.tradingview.com/chart/?symbol="+encodeURIComponent(s==="NIFTY"?"NSE:NIFTY":"NSE:"+s.replace(/[&-]/g,"_"));
 const ON_PUBLIC=/\/public\//.test(location.pathname);
 function rememberedKey(){
@@ -241,8 +238,8 @@ function iceStatsBlock(sig){
  const st=sig.stats||{}, all=st.all||{}, tod=st.today||{}, bf=st.backfill_excluded||{};
  const closed=tod.trades||0, open=st.open_now||0;
  const tp=tod.total_pnl, tr=tod.total_r, ap=all.total_pnl, ar=all.total_r;
- let h=`<div class="stats" id="iceStats">today <b class="${cl(tp)}">₹${sg(tp,0)} / ${sg(tr,2)}R</b> · closed ${closed} · open ${open} · win ${iceWr(tod.win_rate)} (${closed}) · all <b class="${cl(ap)}">₹${sg(ap,0)} / ${sg(ar,2)}R</b></div>`;
- h+=`<div class="lv" style="grid-template-columns:repeat(2,1fr)"><span class="m">TODAY <b class="${cl(tp)}">₹${sg(tp,0)} / ${sg(tr,2)}R</b></span><span class="m">CLOSED / OPEN <b>${closed} / ${open}</b></span><span class="m">ALL <b class="${cl(ap)}">₹${sg(ap,0)} / ${sg(ar,2)}R</b></span><span class="m">WIN <b class="a">${iceWr(tod.win_rate)} (${tod.wins!=null?tod.wins+"W · ":""}${closed})</b></span></div>`;
+ let h=`<div class="stats" id="iceStats">today <b class="${cl(tp)}">₹${sg(tp,0)} / ${sg(tr,2)}R</b> · closed ${closed} · open ${open} · win ${iceWr(tod.win_rate)} (${closed}) · all ${DWT()} <b class="${cl(ap)}">₹${sg(ap,0)} / ${sg(ar,2)}R</b></div>`;
+ h+=`<div class="lv" style="grid-template-columns:repeat(2,1fr)"><span class="m">TODAY ${DWT()} <b class="${cl(tp)}">₹${sg(tp,0)} / ${sg(tr,2)}R</b></span><span class="m">CLOSED / OPEN <b>${closed} / ${open}</b></span><span class="m">ALL ${DWT()} <b class="${cl(ap)}">₹${sg(ap,0)} / ${sg(ar,2)}R</b></span><span class="m">WIN <b class="a">${iceWr(tod.win_rate)} (${tod.wins!=null?tod.wins+"W · ":""}${closed})</b></span></div>`;
  const bfN=(bf.closed_trades||0)+(bf.open_or_t1||0);
  if(tod.charges!=null||all.charges!=null) h+=`<div class="m" style="margin:2px 0 4px">NET (charges + slippage alag): today <b class="${cl(tod.total_pnl_net)}">₹${sg(tod.total_pnl_net,0)} / ${sg(tod.total_r_net,2)}R</b> · charges ₹${f(tod.charges||0,0)} · slippage ₹${f(tod.slippage||0,0)} · all net <b class="${cl(all.total_pnl_net)}">₹${sg(all.total_pnl_net,0)} / ${sg(all.total_r_net,2)}R</b> · charges ₹${f(all.charges||0,0)} · slippage ₹${f(all.slippage||0,0)}</div>`;
  if(bfN) h+=`<div class="m" style="margin:2px 0 4px">backfill excluded: ${bf.closed_trades||0} trades · ₹${sg(bf.total_pnl,0)} / ${sg(bf.total_r,2)}R (not in totals above)</div>`;
@@ -581,6 +578,7 @@ function btstBook(){
 }
 function renderBtst(){
  const box=$("btst")||$("btstSlot"); if(!box) return;
+ box.innerHTML='<div class="m">BTST/STBT band hai (2 Dec 2026). Koi pick / entry / P&amp;L nahi.</div>'; const nb=$("btstN"); if(nb) nb.textContent=""; return;
  const b=(D&&D.state&&D.state.btst)||(D&&D.btst)||{}, p=b.picks||[];
  const bk=btstBook();
  const n=$("btstN");
@@ -591,9 +589,8 @@ function renderBtst(){
  ${x.reason?`<div class="dm" style="font-size:11px;margin-bottom:4px;white-space:normal">${esc(x.reason)}</div>`:""}
  <div class="btns"><a class="btn" href="${lc(x.symbol)}" target="${ON_PUBLIC?"_self":"_blank"}">Live Chart</a><a class="btn" href="${tv(x.symbol)}" target="_blank" rel="noreferrer">TradingView</a></div></div>`}).join(""):'<div class="m">Aaj koi naya BTST/STBT pick nahi.</div>';
  let h=`<div class="m" style="margin-bottom:6px">PAPER ONLY · booked P&amp;L is net of charges + slippage</div>`;
- h+=`<div class="lv" style="grid-template-columns:repeat(2,1fr)"><span class="m">TODAY <b class="${cl(bk.dayP)}">₹${sg(bk.dayP)} / ${sg(bk.dayR)}R</b></span><span class="m">TRADES <b>${bk.dayT}</b></span><span class="m">ALL <b class="${cl(bk.allP)}">₹${sg(bk.allP)} / ${sg(bk.allR)}R</b></span><span class="m">WIN <b class="a">${f(bk.winRate,0)}% (${bk.allT})</b></span></div>`;
+ h+=`<div class="lv" style="grid-template-columns:repeat(2,1fr)"><span class="m">TODAY ${DWT()} <b class="${cl(bk.dayP)}">₹${sg(bk.dayP)} / ${sg(bk.dayR)}R</b></span><span class="m">TRADES <b>${bk.dayT}</b></span><span class="m">ALL <b class="${cl(bk.allP)}">₹${sg(bk.allP)} / ${sg(bk.allR)}R</b></span><span class="m">WIN <b class="a">${f(bk.winRate,0)}% (${bk.allT})</b></span></div>`;
  h+=`<div class="m" style="margin:2px 0 8px">gross all ₹${sg(bk.gross)} · charges ₹${sg(bk.charges)} · slippage ₹${sg(bk.slippage)} · same book as Portfolio</div>`;
- h+=ewLine("BTST/STBT","net","BTST/STBT entry 15:02–15:20 hoti hai, isliye 10–12 window me 0 trades. Poora booked upar wala hi hai (gate nahi lagaya).");
  h+=`<div class="iceSigSub">TODAY'S PICKS</div>`+pickHtml;
  if(bk.open.length){
   h+=`<div class="iceSigSub">OPEN</div><div class="histWrap"><table class="histTbl"><tr><th>OPEN</th><th>QTY</th><th>ENTRY</th><th>SL</th><th>T1</th></tr>`+bk.open.map(x=>{
@@ -619,8 +616,8 @@ function renderPaper(){
  const bn=$("aaBacktestNote"); if(bn) bn.textContent=backtestNoteText();
  const pu=$("paperU"); if(pu) pu.innerHTML="";
  const st=$("aaStats");
- if(st) st.innerHTML=`today <b class="${cl(d.pnl)}">₹${sg(d.pnl,0)} / ${sg(d.r)}R</b> · trades ${d.trades||0} · win ${f(t.winRate,0)}% (${t.trades||0}) · all <b class="${cl(t.pnl)}">₹${sg(t.pnl,0)} / ${sg(t.r)}R</b>`;
- let h=`<div class="lv" style="grid-template-columns:repeat(2,1fr)"><span class="m">TODAY <b class="${cl(d.pnl)}">₹${sg(d.pnl,0)} / ${sg(d.r)}R</b></span><span class="m">TRADES <b>${d.trades||0}</b></span><span class="m">ALL <b class="${cl(t.pnl)}">₹${sg(t.pnl,0)} / ${sg(t.r)}R</b></span><span class="m">WIN <b class="a">${f(t.winRate,0)}% (${t.trades||0})</b></span></div>`+(d.charges!=null?`<div class="m" style="margin:2px 0 4px">NET today <b class="${cl(d.pnl_net)}">₹${sg(d.pnl_net,0)} / ${sg(d.r_net)}R</b> · charges ₹${f(d.charges||0,0)} · slippage ₹${f(d.slippage||0,0)} · all net <b class="${cl(t.pnl_net)}">₹${sg(t.pnl_net,0)}</b> (charges ₹${f(t.charges||0,0)} · slippage ₹${f(t.slippage||0,0)})</div>`:"");
+ if(st) st.innerHTML=`today <b class="${cl(d.pnl)}">₹${sg(d.pnl,0)} / ${sg(d.r)}R</b> · trades ${d.trades||0} · win ${f(t.winRate,0)}% (${t.trades||0}) · all ${DWT()} <b class="${cl(t.pnl)}">₹${sg(t.pnl,0)} / ${sg(t.r)}R</b>`;
+ let h=`<div class="lv" style="grid-template-columns:repeat(2,1fr)"><span class="m">TODAY ${DWT()} <b class="${cl(d.pnl)}">₹${sg(d.pnl,0)} / ${sg(d.r)}R</b></span><span class="m">TRADES <b>${d.trades||0}</b></span><span class="m">ALL ${DWT()} <b class="${cl(t.pnl)}">₹${sg(t.pnl,0)} / ${sg(t.r)}R</b></span><span class="m">WIN <b class="a">${f(t.winRate,0)}% (${t.trades||0})</b></span></div>`+(d.charges!=null?`<div class="m" style="margin:2px 0 4px">NET today <b class="${cl(d.pnl_net)}">₹${sg(d.pnl_net,0)} / ${sg(d.r_net)}R</b> · charges ₹${f(d.charges||0,0)} · slippage ₹${f(d.slippage||0,0)} · all net <b class="${cl(t.pnl_net)}">₹${sg(t.pnl_net,0)}</b> (charges ₹${f(t.charges||0,0)} · slippage ₹${f(t.slippage||0,0)})</div>`:"");
  h+=ewLine("A/A+","gross");
  const op=p.open||[],td=p.today||[];
  h+=`<table><tr><th>OPEN</th><th>LOTS</th><th>FILL</th><th>LTP</th><th>SL</th><th>T1</th><th>T2</th><th>uPnL</th></tr>`+(op.map(o=>{const c2c=o.c2c||o.cost_moved||o.t1_done;const lotsLbl=`${o.qtyOpenLots??o.lots??1}${c2c?' <span class="a">C2C</span>':''}`;return `<tr><td><span class="${o.side==="LONG"?"g":"p"}">${o.side==="LONG"?"▲":"▼"}</span> ${esc(o.mode==="option"&&o.contract?o.contract.replace(/^([A-Z&-]+?)\d{2}[A-Z]{3}\d{2}(\d+(?:\.\d+)?)(CE|PE)$/,"$1 $2$3"):o.symbol)}</td><td>${lotsLbl}</td><td>${f(o.fill)}</td><td>${f(o.ltp)}</td><td class="p">${f(o.sl)}${c2c?' <span class="a">C2C</span>':''}</td><td class="g">${f(o.t1)}</td><td class="g">${o.t2!=null?f(o.t2):"—"}</td><td class="${cl(o.uPnl)}">₹${sg(o.uPnl,0)} ${o.uR!=null?sg(o.uR)+"R":""}</td></tr>`}).join("")||`<tr><td colspan="8" class="m">no open positions</td></tr>`)+`</table>`;
@@ -644,7 +641,7 @@ function renderWatchLong(){
  const w=(D&&D.state&&D.state.watch_long)||(D&&D.watch_long)||null;
  if(!w){el.innerHTML='<div class="m">WATCH-LONG book abhi data nahi.</div>';return}
  const d=w.day||{},t=w.total||{},op=w.open||[],td=w.today||[];
- let h=`<div class="lv" style="grid-template-columns:repeat(2,1fr)"><span class="m">TODAY <b class="${cl(d.pnl)}">₹${sg(d.pnl,0)} / ${sg(d.r)}R</b></span><span class="m">TRADES <b>${d.trades||0}</b></span><span class="m">ALL <b class="${cl(t.pnl)}">₹${sg(t.pnl,0)} / ${sg(t.r)}R</b></span><span class="m">WIN <b class="a">${f(t.winRate,0)}% (${t.trades||0})</b></span></div>`+(d.charges!=null?`<div class="m" style="margin:2px 0 4px">NET today <b class="${cl(d.pnl_net)}">₹${sg(d.pnl_net,0)} / ${sg(d.r_net)}R</b> · charges ₹${f(d.charges||0,0)} · slippage ₹${f(d.slippage||0,0)} · all net <b class="${cl(t.pnl_net)}">₹${sg(t.pnl_net,0)}</b> (charges ₹${f(t.charges||0,0)} · slippage ₹${f(t.slippage||0,0)})</div>`:"");
+ let h=`<div class="lv" style="grid-template-columns:repeat(2,1fr)"><span class="m">TODAY ${DWT()} <b class="${cl(d.pnl)}">₹${sg(d.pnl,0)} / ${sg(d.r)}R</b></span><span class="m">TRADES <b>${d.trades||0}</b></span><span class="m">ALL ${DWT()} <b class="${cl(t.pnl)}">₹${sg(t.pnl,0)} / ${sg(t.r)}R</b></span><span class="m">WIN <b class="a">${f(t.winRate,0)}% (${t.trades||0})</b></span></div>`+(d.charges!=null?`<div class="m" style="margin:2px 0 4px">NET today <b class="${cl(d.pnl_net)}">₹${sg(d.pnl_net,0)} / ${sg(d.r_net)}R</b> · charges ₹${f(d.charges||0,0)} · slippage ₹${f(d.slippage||0,0)} · all net <b class="${cl(t.pnl_net)}">₹${sg(t.pnl_net,0)}</b> (charges ₹${f(t.charges||0,0)} · slippage ₹${f(t.slippage||0,0)})</div>`:"");
  h+=ewLine("WATCH-LONG","gross");
  const nm=c=>c?String(c).replace(/^([A-Z&-]+?)\d{2}[A-Z]{3}\d{2}(\d+(?:\.\d+)?)(CE|PE)$/,"$1 $2$3"):"";
  h+=`<table><tr><th>OPEN · LONG</th><th>LOTS</th><th>FILL</th><th>SL</th><th>T1</th><th>T2</th><th>GATE</th></tr>`+(op.map(o=>`<tr><td><span class="g">▲</span> ${esc(nm(o.contract)||o.symbol)}</td><td>${o.qtyOpenLots??o.lots??2}${o.c2c?' <span class="a">C2C</span>':''}</td><td>${f(o.fill)}</td><td class="p">${f(o.sl)}</td><td class="g">${f(o.t1)}</td><td class="g">${o.t2!=null?f(o.t2):"—"}</td><td class="${o.gateOk?"g":"dm"}">${o.gateOk?"pass":"blocked"}</td></tr>`).join("")||`<tr><td colspan="7" class="m">no open WATCH-LONG demo</td></tr>`)+`</table>`;
@@ -652,12 +649,7 @@ function renderWatchLong(){
  el.innerHTML=h;
 }
 let varSel=null;
-function ewVar(name){
- const n=String(name||"").toUpperCase(), key=n==="AA"?"A/A+":"VAR-"+n, mode=n==="MECH"?"net":"gross";
- let extra="";
- if(n==="MECH"){const b=EWB("VAR-MECH"),x=b&&b.ex_hyundai_1127&&b.ex_hyundai_1127.inside;if(x)extra=`HYUNDAI 27 Nov (10:05, disputed, not voided) ke bina: ₹${sg(x.net,0)} / ${sg(x.r_net)}R (${x.n})`}
- return ewLine(key,mode,extra);
-}
+function ewVar(name){return ewLine();}
 function renderVariants(){
  const box=$("varBoxes"),tl=$("varTrades"); if(!box||!tl) return;
  const v=(D&&D.state&&D.state.variants)||(D&&D.variants)||null;
@@ -719,7 +711,7 @@ function renderExpiry(){
   const d=b.day||{},t=b.total||{};
   const isSh=!!(b.shadow||b.name==="EXPIRY_BASE_OIVOL"||b.book==="EXPIRY_BASE_OIVOL");
   const bt=b.backtest||(isSh?{label:jn.label||"backtest, not booked",text:jn.text,missed_counted_net:jn.missed_counted_net}:null);
-  h+=`<div class="varBox on${isSh?" expOiVolCard":""}" style="margin-top:8px"><h4 style="${isSh?"white-space:normal;overflow:visible;text-overflow:unset":""}">${esc(dailyIndexBookLabel(b))}</h4><div class="kv"><span>TODAY net <b class="${cl(d.pnl)}">₹${sg(d.pnl,0)}</b></span><span>gross <b class="${cl(d.pnl_gross)}">₹${sg(d.pnl_gross,0)}</b></span><span>${d.charges!=null?`charges ₹${f(d.charges||0,0)} · slippage ₹${f(d.slippage||0,0)}`:`costs ₹${f(d.costs||0,0)}`}</span><span>R <b>${sg(d.r)}R</b></span><span>TRADES <b>${d.trades||0}</b></span><span>WIN <b>${d.winRate!=null?f(d.winRate,0)+"%":"—"}</b></span><span>ALL net ₹${sg(t.pnl,0)}</span></div>${ewLine(String(b.name||b.book||""),"net")}${bt&&(bt.text||bt.label)?`<div class="btxt"><b>${esc(bt.label||"backtest, not booked")}</b> — ${esc(bt.text||"")}${bt.missed_counted_net!=null?" · counted net ₹"+sg(bt.missed_counted_net,0):""} · paper, not in booked P&amp;L</div>`:""}</div>`;
+  h+=`<div class="varBox on${isSh?" expOiVolCard":""}" style="margin-top:8px"><h4 style="${isSh?"white-space:normal;overflow:visible;text-overflow:unset":""}">${esc(dailyIndexBookLabel(b))}</h4><div class="kv"><span>TODAY net <b class="${cl(d.pnl)}">₹${sg(d.pnl,0)}</b></span><span>gross <b class="${cl(d.pnl_gross)}">₹${sg(d.pnl_gross,0)}</b></span><span>${d.charges!=null?`charges ₹${f(d.charges||0,0)} · slippage ₹${f(d.slippage||0,0)}`:`costs ₹${f(d.costs||0,0)}`}</span><span>R <b>${sg(d.r)}R</b></span><span>TRADES <b>${d.trades||0}</b></span><span>WIN <b>${d.winRate!=null?f(d.winRate,0)+"%":"—"}</b></span><span>ALL ${DWT()} net ₹${sg(t.pnl,0)}</span></div>${ewLine(String(b.name||b.book||""),"net")}${bt&&(bt.text||bt.label)?`<div class="btxt"><b>${esc(bt.label||"backtest, not booked")}</b> — ${esc(bt.text||"")}${bt.missed_counted_net!=null?" · counted net ₹"+sg(bt.missed_counted_net,0):""} · paper, not in booked P&amp;L</div>`:""}</div>`;
   const op=b.open||[];
   h+=`<table><tr><th>OPEN</th><th>QTY</th><th>FILL</th><th>LTP</th>${LIVEPNL?"<th>LIVE P&amp;L</th>":""}<th>SL</th><th>TP</th><th>TRAIL</th><th>PEAK</th><th>GREEKS</th><th>OI/VOL</th><th>TIME</th></tr>`+(op.map(o=>{const g=o.greeks||{},c=o.confirm||{};const lp=(o.ltp!=null)?((o.ltp-o.fill)*(o.qty_open||0)+(o.realized||0)):null;const tr=o.lot1_done?'<span class="g">lot1 booked · lot2 trailing</span>':(o.c2c?'<span class="a">C2C</span>':'—');return `<tr><td><b>${esc(nm(o.contract))}</b><div class="dm">${esc(o.level||"")} ${esc(o.pattern||"")} ${esc(o.tf||"")} trig ${esc(o.trigger_time||"")}</div></td><td>${o.qty_open}/${o.qty}</td><td>${f(o.fill)}</td><td><b>${o.ltp!=null?f(o.ltp):"—"}</b> <span class="dm">${esc(o.ltp_t||"")}</span></td>${LIVEPNL?`<td class="${cl(lp)}">${lp!=null?"₹"+sg(lp,0):"—"}</td>`:""}<td class="p">${f(o.prem_sl)} <span class="dm">idx ${f(o.spot_sl)}</span></td><td class="g">${o.prem_tp!=null?f(o.prem_tp):f(o.spot_t1)}</td><td>${tr}</td><td>${o.peak!=null?f(o.peak):"—"}</td><td class="dm">Δ ${g.delta??"—"} Γ ${g.gamma??"—"} θ/hr ${g.theta_per_hr??g.theta??"—"} IV ${g.iv??"—"}</td><td class="dm">${esc(c.tag||"—")} vol ${c.vol_ratio??"—"}x PCR ${c.pcr_then??"—"}→${c.pcr_now??"—"}</td><td>${esc(String(o.time||"").slice(0,8))}</td></tr>`}).join("")||`<tr><td colspan="12" class="m">no open position</td></tr>`)+`</table>`;
   const rc=(b.recent||[]).slice().reverse();
@@ -989,50 +981,36 @@ function mainPageBooks(){
  const vbooks=(((D&&D.state&&D.state.variants)||(D&&D.variants)||{}).books)||[];
  const mech=(Array.isArray(vbooks)?vbooks:[]).find(b=>/MECH/i.test(String((b&&b.name)||(b&&b.book)||"")))||{};
  const md=mech.day||{}, mt=mech.total||{};
- const bt=btstBook();
- const sumD=(Number(d.pnl)||0)+(Number(wd.pnl)||0)+ice.dayP+(Number(md.pnl)||0)+bt.dayP;
- const sumA=(Number(tot.pnl)||0)+(Number(wt.pnl)||0)+ice.allP+(Number(mt.pnl)||0)+bt.allP;
- const sumDR=(Number(d.r)||0)+(Number(wd.r)||0)+ice.dayR+(Number(md.r)||0)+bt.dayR;
- const sumAR=(Number(tot.r)||0)+(Number(wt.r)||0)+ice.allR+(Number(mt.r)||0)+bt.allR;
- return {p,d,t:tot,w,wd,wt,ice,mech,md,mt,bt,sumD,sumA,sumDR,sumAR};
-}
-function ewIce(){
- let p=0,r=0,n=0,ok=0;for(const k of ["ICEBERG-BASE","ICEBERG-A2","ICEBERG-C"]){const b=EWB(k);if(!b||!b.inside)continue;ok++;p+=Number(b.inside.gross)||0;r+=Number(b.inside.r_gross)||0;n+=b.inside.n||0}
- return ok?`<br><span class="ewS">10–12 entry <b class="${cl(p)}">₹${sg(p,0)} / ${sg(r,2)}R</b> (${n})</span>`:"";
-}
-function ewSum(){
- /* same 5 books + same basis as TOTAL: A/A+ gross + WATCH-LONG gross + ICEBERG BASE+A2+C gross + MECH net + BTST net */
- const parts=[["A/A+","gross"],["WATCH-LONG","gross"],["ICEBERG-BASE","gross"],["ICEBERG-A2","gross"],["ICEBERG-C","gross"],["VAR-MECH","net"],["BTST/STBT","net"]];
- let p=0,r=0,n=0,ok=0;for(const [k,m] of parts){const b=EWB(k);if(!b||!b.inside)continue;ok++;const [ip,ir]=ewPk(b.inside,m);p+=Number(ip)||0;r+=Number(ir)||0;n+=b.inside.n||0}
- return ok?`<br><span class="ewS">10–12 entry <b class="${cl(p)}">₹${sg(p,0)} / ${sg(r,2)}R</b> (${n} trades · closed only · ${esc(ewAsOf())})</span>`:"";
+ const sumD=(Number(d.pnl)||0)+(Number(wd.pnl)||0)+ice.dayP+(Number(md.pnl)||0);
+ const sumA=(Number(tot.pnl)||0)+(Number(wt.pnl)||0)+ice.allP+(Number(mt.pnl)||0);
+ const sumDR=(Number(d.r)||0)+(Number(wd.r)||0)+ice.dayR+(Number(md.r)||0);
+ const sumAR=(Number(tot.r)||0)+(Number(wt.r)||0)+ice.allR+(Number(mt.r)||0);
+ return {p,d,t:tot,w,wd,wt,ice,mech,md,mt,sumD,sumA,sumDR,sumAR};
 }
 function renderPortfolio(){
  const root=$("portfolioBody"); if(!root) return;
  const b=mainPageBooks();
- const p=b.p,d=b.d,t=b.t,w=b.w,wd=b.wd,wt=b.wt,ice=b.ice,mech=b.mech,md=b.md,mt=b.mt,bt=b.bt||btstBook();
+ const p=b.p,d=b.d,t=b.t,w=b.w,wd=b.wd,wt=b.wt,ice=b.ice,mech=b.mech,md=b.md,mt=b.mt;
  const sig=(D&&D.iceberg&&D.iceberg.signals)||{};
  const aaRows=aaHoldings(p), iceRows=iceHoldings(sig);
  const aaOpen=aaRows.filter(r=>r.status==="OPEN").length, iceOpen=iceRows.filter(r=>r.status!=="CLOSED").length;
  const setH=(id,html)=>{const el=root.querySelector("#"+id); if(el) el.innerHTML=html;};
  const setT=(id,txt)=>{const el=root.querySelector("#"+id); if(el) el.textContent=txt;};
  setH("pfAaDay",`<b class="${cl(d.pnl)}">₹${sg(d.pnl,0)} / ${sg(d.r)}R</b>`);
- setH("pfAaAll",`<b class="${cl(t.pnl)}">₹${sg(t.pnl,0)} / ${sg(t.r)}R</b> <span class="dm">poora booked</span>`+ewShort("A/A+","gross"));
+ setH("pfAaAll",`<b class="${cl(t.pnl)}">₹${sg(t.pnl,0)} / ${sg(t.r)}R</b> <span class="dm">(entries ${DWT()})</span>`);
  setT("pfAaMeta",`win ${f(t.winRate,0)}% · ${t.trades||0} trades · open ${aaOpen} · same as A/A+ tab`);
  setH("pfWlDay",`<b class="${cl(wd.pnl)}">₹${sg(wd.pnl,0)} / ${sg(wd.r)}R</b>`);
- setH("pfWlAll",`<b class="${cl(wt.pnl)}">₹${sg(wt.pnl,0)} / ${sg(wt.r)}R</b> <span class="dm">poora booked</span>`+ewShort("WATCH-LONG","gross"));
+ setH("pfWlAll",`<b class="${cl(wt.pnl)}">₹${sg(wt.pnl,0)} / ${sg(wt.r)}R</b> <span class="dm">(entries ${DWT()})</span>`);
  setT("pfWlMeta",`win ${f(wt.winRate,0)}% · ${wt.trades||0} trades · open ${(w.open||[]).length} · same as WATCH-LONG box`);
  setH("pfIceDay",`<b class="${cl(ice.dayP)}">₹${sg(ice.dayP,0)} / ${sg(ice.dayR,2)}R</b>`);
- setH("pfIceAll",`<b class="${cl(ice.allP)}">₹${sg(ice.allP,0)} / ${sg(ice.allR,2)}R</b> <span class="dm">poora booked</span>`+ewIce());
+ setH("pfIceAll",`<b class="${cl(ice.allP)}">₹${sg(ice.allP,0)} / ${sg(ice.allR,2)}R</b> <span class="dm">(entries ${DWT()})</span>`);
  setT("pfIceMeta",`${ice.meta||""} · today ${ice.dayT||0} closed · open ${ice.open||iceOpen} · same as Iceberg tab books`);
  setH("pfMechDay",`<b class="${cl(md.pnl)}">₹${sg(md.pnl,0)} / ${sg(md.r)}R</b>`);
- setH("pfMechAll",`<b class="${cl(mt.pnl)}">₹${sg(mt.pnl,0)} / ${sg(mt.r)}R net</b> <span class="dm">poora booked</span>`+ewShort("VAR-MECH","net"));
+ setH("pfMechAll",`<b class="${cl(mt.pnl)}">₹${sg(mt.pnl,0)} / ${sg(mt.r)}R net</b> <span class="dm">(entries ${DWT()})</span>`);
  setT("pfMechMeta",`gross ₹${sg(mt.pnl_gross||md.pnl_gross,0)} · ${(mt.charges??md.charges)!=null?`charges ₹${sg(mt.charges??md.charges,0)} · slippage ₹${sg(mt.slippage??md.slippage,0)}`:`costs ₹${sg(mt.costs||md.costs,0)}`} · ${mt.trades||0} trades · open ${(mech.open||[]).length} · same as Variants MECH card`);
- setH("pfBtstDay",`<b class="${cl(bt.dayP)}">₹${sg(bt.dayP)} / ${sg(bt.dayR)}R</b>`);
- setH("pfBtstAll",`<b class="${cl(bt.allP)}">₹${sg(bt.allP)} / ${sg(bt.allR)}R net</b> <span class="dm">poora booked</span>`+ewShort("BTST/STBT","net"));
- setT("pfBtstMeta",`gross ₹${sg(bt.gross)} · charges ₹${sg(bt.charges)} · slippage ₹${sg(bt.slippage)} · ${bt.allT||0} trades · open ${(bt.open||[]).length} · same as BTST tab`);
  setH("pfSumDay",`<b class="${cl(b.sumD)}">₹${sg(b.sumD,0)} / ${sg(b.sumDR,2)}R</b>`);
- setH("pfSumAll",`<b class="${cl(b.sumA)}">₹${sg(b.sumA,0)} / ${sg(b.sumAR,2)}R</b> <span class="dm">poora booked</span>`+ewSum());
- setT("pfSumMeta",`A/A+ + WATCH-LONG + ICEBERG (BASE+A2+C) + MECH net + BTST net, taken from the main-page book totals in this same refresh. CAP* empty. Broker holdings not included. A/A++iceberg only ₹${sg((Number(t.pnl)||0)+ice.allP,0)}.`);
+ setH("pfSumAll",`<b class="${cl(b.sumA)}">₹${sg(b.sumA,0)} / ${sg(b.sumAR,2)}R</b> <span class="dm">(entries ${DWT()})</span>`);
+ setT("pfSumMeta",`P&L (entries ${DWT()}): A/A+ + WATCH-LONG + ICEBERG (BASE+A2+C) + MECH net. BTST/STBT band hai (koi P&L nahi). Taken from the main-page book totals in this same refresh. CAP* empty. Broker holdings not included. A/A++iceberg only ₹${sg((Number(t.pnl)||0)+ice.allP,0)}.`);
  const th=`<tr><th>BOOK</th><th>SYMBOL</th><th>SIDE</th><th>INSTRUMENT</th><th>QTY</th><th>AVG</th><th>LTP / EXIT</th><th>₹ P&amp;L</th><th>R</th><th>STATUS</th></tr>`;
  const aaTable=root.querySelector("#pfAaTable");
  if(aaTable) aaTable.innerHTML=`<div class="histWrap"><table class="histTbl">${th}`+(aaRows.map(holdRow).join("")||`<tr><td colspan="10" class="m">no A/A+ paper rows today</td></tr>`)+`</table></div>`;

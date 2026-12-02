@@ -50,7 +50,6 @@
     <button type="button" class="tabbtn" data-tab="watch">WATCH</button>
     <button type="button" class="tabbtn" data-tab="news">News</button>
     <button type="button" class="tabbtn" data-tab="movers">F&amp;O Movers</button>
-    <button type="button" class="tabbtn" data-tab="btst">BTST/STBT</button>
     <button type="button" class="tabbtn" data-tab="oi">OI · Nifty/Sensex</button>
     <button type="button" class="tabbtn" data-tab="heat">Heatmap / Nifty</button>
     <button type="button" class="tabbtn" data-tab="log">Log</button>
@@ -112,10 +111,6 @@
      <div class="lbl"><span>NEWS MOVERS · not on WATCH</span><span id="newsMoversN"></span></div>
      <div class="scroll" id="newsMoversWrap"><div id="newsMovers"></div></div>
     </div>
-    <div class="tabpane panel" data-tab="btst" id="btstP">
-     <div class="lbl"><span>BTST / STBT · paper</span><span id="btstN"></span></div>
-     <div class="scroll" id="btst"></div>
-    </div>
     <div class="tabpane" data-tab="oi" id="oiP">
      <div class="lbl"><span>OI · NIFTY + SENSEX + GOLDM (MCX) · strike-wise</span><span><a class="b" href="oi.html" target="_self">Full screen ↗</a></span></div>
      <div class="oc-wrap" data-oichain></div>
@@ -155,17 +150,11 @@
         <div class="m">ALL <span id="pfMechAll">—</span></div>
         <div class="pfNote" id="pfMechMeta"></div>
        </div>
-       <div class="pfCard" id="pfBtst">
-        <h3>BTST / STBT · paper (net of costs)</h3>
-        <div class="m">TODAY <span id="pfBtstDay">—</span></div>
-        <div class="m">ALL <span id="pfBtstAll">—</span></div>
-        <div class="pfNote" id="pfBtstMeta"></div>
-       </div>
        <div class="pfCard">
-        <h3>COMBINED (all paper books, not one strategy)</h3>
+        <h3>COMBINED · P&amp;L (entries 9-12) · all paper books, BTST nahi</h3>
         <div class="m">DAY <span id="pfSumDay">—</span></div>
         <div class="m">TOTAL <span id="pfSumAll">—</span></div>
-        <div class="pfNote" id="pfSumMeta">A/A+ + WATCH-LONG + ICEBERG (BASE+A2+C) + MECH net + BTST net. CAP* shadows are empty. Broker holdings are not in this sum.</div>
+        <div class="pfNote" id="pfSumMeta">P&amp;L (entries 9-12): A/A+ + WATCH-LONG + ICEBERG (BASE+A2+C) + MECH net. BTST/STBT band hai. CAP* shadows are empty. Broker holdings are not in this sum.</div>
        </div>
       </div>
       <div class="pfBooks">
