@@ -658,8 +658,8 @@ function renderVariants(){
  if(!varSel||!bk.some(b=>b.name===varSel)) varSel=bk[0].name;
  const wr=x=>x==null?"—":f(x,0)+"%";
  const vCards=(typeof variantCards==="function")?variantCards("variant.html"):"";
- const vHead=vCards?`<div class="iceSigH"><span>VARIANT BOOKS (paper)</span><span class="info">click a card · shadows booked P&amp;L me nahi</span></div>`+vCards:"";
- box.innerHTML=vHead+bk.map(b=>{const d=b.day||{},t=b.total||{};return `<div class="varBox${b.name===varSel?" on":""}" data-vb="${esc(b.name)}"><h4>${esc(b.label||b.name)}</h4><div class="kv"><span>TODAY <b class="${cl(d.pnl)}">₹${sg(d.pnl,0)}</b></span><span>R <b class="${cl(d.r)}">${sg(d.r)}R</b></span><span>ALL <b class="${cl(t.pnl)}">₹${sg(t.pnl,0)}</b></span><span>ALL R <b class="${cl(t.r)}">${sg(t.r)}R</b></span><span>TRADES <b>${d.trades||0}</b> / ${t.trades||0}</span><span>WIN <b class="a">${t.trades?wr(t.winRate):"—"}</b></span></div>${ewVar(b.name)}${d.pnl_gross!=null?`<div class="dm" style="font-size:10px">NET of costs · gross today ₹${sg(d.pnl_gross,0)} (${sg(d.r_gross)}R) · ${d.charges!=null?`charges ₹${f(d.charges||0,0)} · slippage ₹${f(d.slippage||0,0)}`:`costs ₹${f(d.costs||0,0)}`} · all gross ₹${sg(t.pnl_gross,0)} ${t.charges!=null?`charges ₹${f(t.charges||0,0)} · slippage ₹${f(t.slippage||0,0)}`:`costs ₹${f(t.costs||0,0)}`}</div>`:''}${d.stopped?'<div class="p">−2R stop hit (aaj band)</div>':''}</div>`}).join("");
+ const vHead=vCards?`<div class="iceSigH"><span>VARIANT BOOKS (paper)</span><span class="info">click a card · Variants total alag, combined me nahi</span></div>`+vCards:"";
+ box.innerHTML=variantsTotalLine()+vHead+bk.map(b=>{const d=b.day||{},t=b.total||{};return `<div class="varBox${b.name===varSel?" on":""}" data-vb="${esc(b.name)}"><h4>${esc(b.label||b.name)}</h4><div class="kv"><span>TODAY <b class="${cl(d.pnl)}">₹${sg(d.pnl,0)}</b></span><span>R <b class="${cl(d.r)}">${sg(d.r)}R</b></span><span>ALL <b class="${cl(t.pnl)}">₹${sg(t.pnl,0)}</b></span><span>ALL R <b class="${cl(t.r)}">${sg(t.r)}R</b></span><span>TRADES <b>${d.trades||0}</b> / ${t.trades||0}</span><span>WIN <b class="a">${t.trades?wr(t.winRate):"—"}</b></span></div>${ewVar(b.name)}${d.pnl_gross!=null?`<div class="dm" style="font-size:10px">NET of costs · gross today ₹${sg(d.pnl_gross,0)} (${sg(d.r_gross)}R) · ${d.charges!=null?`charges ₹${f(d.charges||0,0)} · slippage ₹${f(d.slippage||0,0)}`:`costs ₹${f(d.costs||0,0)}`} · all gross ₹${sg(t.pnl_gross,0)} ${t.charges!=null?`charges ₹${f(t.charges||0,0)} · slippage ₹${f(t.slippage||0,0)}`:`costs ₹${f(t.costs||0,0)}`}</div>`:''}${d.stopped?'<div class="p">−2R stop hit (aaj band)</div>':''}</div>`}).join("");
  box.querySelectorAll(".varBox").forEach(el=>{el.onclick=()=>{varSel=el.getAttribute("data-vb");renderVariants()}});
  const b=bk.find(z=>z.name===varSel)||bk[0];
  const nm=c=>c?String(c).replace(/^([A-Z&-]+?)\d{2}[A-Z]{3}\d{2}(\d+(?:\.\d+)?)(CE|PE)$/,"$1 $2$3"):"";
@@ -971,6 +971,29 @@ function iceBooksSum(){
  const tod=st.today||{}, all=st.all||{};
  return {dayP:Number(tod.total_pnl)||0,dayR:Number(tod.total_r)||0,allP:Number(all.total_pnl)||0,allR:Number(all.total_r)||0,dayT:tod.trades||0,allT:all.trades||0,open:st.open_now||0,meta:"BASE only (per-book stats missing)"};
 }
+
+function variantsTotal(){
+ /* Shadow variant books only (CAP2/CAP5/F1F4/.../NOGATE and any other non-MECH variant). Not in Combined. Prefer display_window.variants_total. */
+ const dw=(typeof DWJ==="function"?DWJ():null)||(D&&D.display_window)||{};
+ const vt=dw.variants_total;
+ if(vt&&(vt.pnl!=null||vt.n!=null)) return vt;
+ const bk=(((D&&D.state&&D.state.variants)||(D&&D.variants)||{}).books)||[];
+ let pnl=0,r=0,n=0,today=0,today_r=0,today_n=0,names=[];
+ (Array.isArray(bk)?bk:[]).forEach(b=>{
+  const nm=String((b&&(b.name||b.book))||"").toUpperCase();
+  if(!nm||nm==="MECH"||nm==="AA"||nm.indexOf("EXPIRY")===0) return;
+  const t=b.total||{}, dy=b.day||{};
+  pnl+=Number(t.pnl)||0; r+=Number(t.r)||0; n+=Number(t.trades)||0;
+  today+=Number(dy.pnl)||0; today_r+=Number(dy.r)||0; today_n+=Number(dy.trades)||0;
+  names.push(nm);
+ });
+ return {pnl,r,n,today,today_r,today_n,book_names:names,label:"Variants total (alag, combined me nahi)",in_combined:false};
+}
+function variantsTotalLine(){
+ const vt=variantsTotal();
+ const names=(vt.book_names||(vt.books?Object.keys(vt.books):[])||[]).join(" · ")||"CAP2/CAP5/F1F4/RETRY3/SPOTSL/NOGATE";
+ return `<div class="ewLine" id="varTotalLine"><span class="ewTag">Variants total (alag, combined me nahi)</span> ALL <b class="${cl(vt.pnl)}">₹${sg(vt.pnl,0)} / ${sg(vt.r,2)}R</b> · ${vt.n||0} trades · TODAY <b class="${cl(vt.today)}">₹${sg(vt.today,0)} / ${sg(vt.today_r,2)}R</b> · ${vt.today_n||0} · entries ${typeof DWT==="function"?DWT():"9–12"} · ${esc(names)}</div>`;
+}
 function mainPageBooks(){
  /* Single source for the Portfolio tab: same objects the main tabs already render
     (D.paper, watch_long, iceberg signals, variants MECH, btst_paper). Not a separate frozen snapshot. */
@@ -1010,7 +1033,12 @@ function renderPortfolio(){
  setT("pfMechMeta",`gross ₹${sg(mt.pnl_gross||md.pnl_gross,0)} · ${(mt.charges??md.charges)!=null?`charges ₹${sg(mt.charges??md.charges,0)} · slippage ₹${sg(mt.slippage??md.slippage,0)}`:`costs ₹${sg(mt.costs||md.costs,0)}`} · ${mt.trades||0} trades · open ${(mech.open||[]).length} · same as Variants MECH card`);
  setH("pfSumDay",`<b class="${cl(b.sumD)}">₹${sg(b.sumD,0)} / ${sg(b.sumDR,2)}R</b>`);
  setH("pfSumAll",`<b class="${cl(b.sumA)}">₹${sg(b.sumA,0)} / ${sg(b.sumAR,2)}R</b> <span class="dm">(entries ${DWT()})</span>`);
- setT("pfSumMeta",`P&L (entries ${DWT()}): A/A+ + WATCH-LONG + ICEBERG (BASE+A2+C) + MECH net. BTST/STBT band hai (koi P&L nahi). Taken from the main-page book totals in this same refresh. CAP* empty. Broker holdings not included. A/A++iceberg only ₹${sg((Number(t.pnl)||0)+ice.allP,0)}.`);
+ setT("pfSumMeta",`P&L (entries ${DWT()}): A/A+ + WATCH-LONG + ICEBERG (BASE+A2+C) + MECH net. BTST/STBT band hai (koi P&L nahi). Variants total alag hai, is sum me nahi. Taken from the main-page book totals in this same refresh. Broker holdings not included. A/A++iceberg only ₹${sg((Number(t.pnl)||0)+ice.allP,0)}.`);
+ const vt=variantsTotal();
+ const vnames=(vt.book_names||(vt.books?Object.keys(vt.books):[])||[]).join(" · ");
+ setH("pfVarDay",`<b class="${cl(vt.today)}">₹${sg(vt.today,0)} / ${sg(vt.today_r,2)}R</b>`);
+ setH("pfVarAll",`<b class="${cl(vt.pnl)}">₹${sg(vt.pnl,0)} / ${sg(vt.r,2)}R</b> <span class="dm">(entries ${DWT()}) · ${vt.n||0} trades</span>`);
+ setT("pfVarMeta",`Variants total (alag, combined me nahi) · ${vnames||"CAP2 · CAP5 · F1F4 · F1F4_CAP5 · F2_CAP5 · RETRY3 · SPOTSL · NOGATE"} · today ${vt.today_n||0} trades. MECH is in Combined, not here.`);
  const th=`<tr><th>BOOK</th><th>SYMBOL</th><th>SIDE</th><th>INSTRUMENT</th><th>QTY</th><th>AVG</th><th>LTP / EXIT</th><th>₹ P&amp;L</th><th>R</th><th>STATUS</th></tr>`;
  const aaTable=root.querySelector("#pfAaTable");
  if(aaTable) aaTable.innerHTML=`<div class="histWrap"><table class="histTbl">${th}`+(aaRows.map(holdRow).join("")||`<tr><td colspan="10" class="m">no A/A+ paper rows today</td></tr>`)+`</table></div>`;

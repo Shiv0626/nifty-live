@@ -96,6 +96,39 @@ function allR(st){
   return all.total_r!=null?all.total_r:all.r;
 }
 
+function variantsTotal(){
+  const D=(window.NL&&NL.bundle&&NL.bundle.dash)||{};
+  const vt=(D.display_window||{}).variants_total;
+  if(vt&&(vt.pnl!=null||vt.n!=null)) return vt;
+  const bk=((((D.state||{}).variants)||{}).books)||[];
+  let pnl=0,r=0,n=0,today=0,today_r=0,today_n=0,names=[];
+  (Array.isArray(bk)?bk:[]).forEach(b=>{
+    const nm=String((b&&(b.name||b.book))||"").toUpperCase();
+    if(!nm||nm==="MECH"||nm==="AA"||nm.indexOf("EXPIRY")===0) return;
+    const t=b.total||{}, dy=b.day||{};
+    pnl+=Number(t.pnl)||0; r+=Number(t.r)||0; n+=Number(t.trades)||0;
+    today+=Number(dy.pnl)||0; today_r+=Number(dy.r)||0; today_n+=Number(dy.trades)||0;
+    names.push(nm);
+  });
+  return {pnl,r,n,today,today_r,today_n,book_names:names};
+}
+function paintVariantsTotal(){
+  let el=$("varTotalLine");
+  if(!el){
+    el=document.createElement("div");
+    el.id="varTotalLine";
+    el.className="ewLine";
+    el.style.cssText="margin:6px 12px;padding:6px 8px;border:1px solid #2a313c;border-radius:6px;background:#12171e;font-size:12px";
+    const host=$("varDesc")||$("stats")||$("varPage");
+    if(host&&host.parentNode) host.parentNode.insertBefore(el, host);
+    else return;
+  }
+  const vt=variantsTotal();
+  if(!vt){el.textContent="";return}
+  const names=(vt.book_names||(vt.books?Object.keys(vt.books):[])||[]).join(" · ");
+  el.innerHTML=`<b>Variants total (alag, combined me nahi)</b> · ALL <b class="${cl(vt.pnl)}">₹${sg(vt.pnl,0)} / ${sg(vt.r,2)}R</b> · ${vt.n||0} trades · TODAY <b class="${cl(vt.today)}">₹${sg(vt.today,0)} / ${sg(vt.today_r,2)}R</b> · ${vt.today_n||0} · P&amp;L (entries 9-12)${names?" · "+esc(names):""}`;
+}
+
 
 const LIVE_ST=/^(OPEN|LIVE|ENTERED|T1_DONE|PARTIAL)$/i;
 function isLiveRow(r){
@@ -292,6 +325,7 @@ function paint(){
     $("watch").innerHTML=$("live").innerHTML=$("closed").innerHTML="";
     return;
   }
+  paintVariantsTotal();
   renderStats(v);
   renderSections(v);
   const sym=($("symSel")&&$("symSel").value)||v.chart_symbol||"NIFTY";
