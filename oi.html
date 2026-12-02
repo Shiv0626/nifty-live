@@ -1,11 +1,11 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<script>(function(){function nk(x){x=String(x||'').replace(/\s+/g,'').toLowerCase();return /^[0-9a-f]{16,64}$/.test(x)?x:''};try{var u=new URL(location.href),k=nk(u.searchParams.get('k'));if(k){localStorage.setItem('nl_k',k);if(u.searchParams.get('k')!==k){u.searchParams.set('k',k);history.replaceState(null,'',u.toString())}}else{var s=nk(localStorage.getItem('nl_k'));if(!s){location.replace('public/oi.html'+location.hash);return}localStorage.setItem('nl_k',s);u.searchParams.set('k',s);history.replaceState(null,'',u.toString())}}catch(e){}})()</script>
+<script>(function(){function nk(x){x=String(x||'').replace(/\s+/g,'').toLowerCase();return /^[0-9a-f]{16,64}$/.test(x)?x:''};try{var u=new URL(location.href),k=nk(u.searchParams.get('k'));if(k){var o=nk(localStorage.getItem('nl_k'));if(o&&o!==k)localStorage.setItem('nl_k_prev',o);localStorage.setItem('nl_k',k);if(u.searchParams.get('k')!==k){u.searchParams.set('k',k);history.replaceState(null,'',u.toString())}}else{var s=nk(localStorage.getItem('nl_k'));if(!s){location.replace('public/oi.html'+location.hash);return}localStorage.setItem('nl_k',s);u.searchParams.set('k',s);history.replaceState(null,'',u.toString())}}catch(e){}})()</script>
 <title>OI · Nifty / Sensex · Live</title>
 <link rel="stylesheet" href="app.css?v=3"><link rel="stylesheet" href="oi-chain.css?v=7">
 </head><body class="oc-page" data-oi-standalone>
 <div class="oc-top"><h1>OI · NIFTY · SENSEX · GOLDM · strike-wise</h1><span><span id="srcBadge" class="srcb"></span> <a href="index.html?tab=oi">← Dashboard</a></span></div>
 <div class="oc-main"><div class="oc-wrap" data-oichain></div></div>
-<script src="nl-data.js?v=7"></script>
+<script src="nl-data.js?v=8"></script>
 <script>setInterval(function(){try{var b=NL.badgeHTML(),e=document.getElementById("srcBadge");e.className="srcb "+b.cls;e.innerHTML=b.html}catch(x){}},2000)</script>
 <script src="oi-chain.js?v=7"></script>
 </body></html>

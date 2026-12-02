@@ -8,7 +8,14 @@ const q=new URLSearchParams(location.search);
 const REPO="Shiv0626/nifty-live",RAW="https://raw.githubusercontent.com/"+REPO+"/",BR=(q.get("br")==="live_test"?"live_test":"live"),API="https://api.github.com/repos/"+REPO;
 const JSD="https://cdn.jsdelivr.net/gh/"+REPO+"@";
 const ON_CHART=/chart\.html$/i.test(location.pathname);
-const K=(function(){function nk(x){x=String(x||"").replace(/\s+/g,"").toLowerCase();return /^[0-9a-f]{16,64}$/.test(x)?x:""}try{return nk(q.get("k"))||nk(localStorage.getItem("nl_k"))}catch(e){return ""}})();
+// 2 Dec keyfix: a phone can hold a RETIRED key in localStorage (alert links carry no ?k=). Try every candidate
+// (URL ?k=, saved nl_k, nl_k_prev), auto-migrate a retired key via km/<sha256>.json, else show a clear key box.
+function nk(x){x=String(x||"").replace(/\s+/g,"").toLowerCase();return /^[0-9a-f]{16,64}$/.test(x)?x:""}
+function lsg(n){try{return localStorage.getItem(n)}catch(e){return null}}
+function lss(n,v){try{if(v==null)localStorage.removeItem(n);else localStorage.setItem(n,v)}catch(e){}}
+const CANDS=[nk(q.get("k")),nk(lsg("nl_k")),nk(lsg("nl_k_prev"))].filter((x,i,a)=>x&&a.indexOf(x)===i);
+let K=CANDS[0]||"";
+const SCRIPT_BASE=(function(){try{return new URL(".",document.currentScript.src).href}catch(e){return new URL(".",location.href).href}})();
 const NOTUN=q.get("noTunnel")==="1"||q.get("forceFallback")==="1";
 const LAG=10;               // seconds after a bucket starts before we ask for it (push takes ~2-4s)
 let Bs=30,SLOWs=300;        // updated from bundle
@@ -20,18 +27,56 @@ function to(u,ms,o){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms)
 async function getJ(u,ms,o){const r=await to(u,ms,o);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
 
 // ---------- decrypt (bundles on the public 'live' branch are AES-GCM encrypted with a key derived from ?k=) ----------
-const SALT="nifty-live-v1";let _ck=null;
+const SALT="nifty-live-v1",ITER=200000,KM_SALT="nifty-live-km-v1";
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-async function dkey(){
-  if(_ck)return _ck;
-  if(!K)throw new Error("KEY_MISSING");
-  const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(K),"PBKDF2",false,["deriveKey"]);
-  return _ck=await crypto.subtle.deriveKey({name:"PBKDF2",salt:new TextEncoder().encode(SALT),iterations:200000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["decrypt"]);
+const _dk={};
+function dkFor(k,salt){const id=salt+"|"+k;return _dk[id]||(_dk[id]=crypto.subtle.importKey("raw",new TextEncoder().encode(k),"PBKDF2",false,["deriveKey"]).then(b=>crypto.subtle.deriveKey({name:"PBKDF2",salt:new TextEncoder().encode(salt),iterations:ITER,hash:"SHA-256"},b,{name:"AES-GCM",length:256},false,["decrypt"])))}
+async function openWith(k,j,salt){const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(j.iv)},await dkFor(k,salt||SALT),b64(j.ct));return JSON.parse(new TextDecoder().decode(pt))}
+async function sha256hex(x){const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(x));return Array.from(new Uint8Array(h),v=>v.toString(16).padStart(2,"0")).join("")}
+let keyOk=false,badN=0,kmP=null,lastSealed=null;
+function adopt(k){
+  if(!k)return;const was=K;K=k;keyOk=true;badN=0;
+  lss("nl_k",k);lss("nl_k_prev",null);
+  try{const u=new URL(location.href);if(u.searchParams.get("nokey")!=="1"&&u.searchParams.get("k")!==k){u.searchParams.set("k",k);history.replaceState(history.state,"",u.toString())}}catch(e){}
+  hideKeyBox();
+  if(was!==k&&!NOTUN){tHost=null;setTimeout(probe,0)}
+}
+function migrateKey(){   // retired key saved on this device -> km/<sha256(old)>.json holds the current key sealed with the old key
+  if(kmP)return kmP;
+  return kmP=(async()=>{for(const old of CANDS){try{
+    const r=await to(SCRIPT_BASE+"km/"+(await sha256hex(old))+".json?t="+Date.now(),8000,{cache:"no-store"});if(!r.ok)continue;
+    const nkey=nk((await openWith(old,await r.json(),KM_SALT)).k);if(nkey)return nkey}catch(e){}}
+    return ""})();
 }
 async function dec(j){
   if(!j||j.enc!=="aesgcm")return j;                // old plain bundle: pass through
-  try{const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(j.iv)},await dkey(),b64(j.ct));return JSON.parse(new TextDecoder().decode(pt))}
-  catch(e){lastErr=String(e.message)==="KEY_MISSING"?"key (?k=) nahi mili":"key galat hai ya data kharab";return null}
+  lastSealed=j;
+  if(!K){lastErr="key nahi mili (is browser mein key save nahi hai)";showKeyBox("missing");return null}
+  const order=[K,...CANDS].filter((x,i,a)=>x&&a.indexOf(x)===i);
+  for(const k of order){try{const d=await openWith(k,j);if(k!==K||!keyOk)adopt(k);return d}catch(e){}}
+  const mk=await migrateKey();
+  if(mk){try{const d=await openWith(mk,j);adopt(mk);return d}catch(e){}}
+  if(keyOk){lastErr="ek GitHub bundle nahi khula (agla bundle try ho raha hai)";return null}
+  if(++badN>=2){lastErr="is phone/browser mein saved key purani ya galat hai";showKeyBox("bad");emit()}
+  else lastErr="key check ho rahi hai…";
+  return null;
+}
+// ---------- key box (only when no candidate key opens the data) ----------
+function hideKeyBox(){const e=document.getElementById("nlKeyBox");if(e)e.remove()}
+function showKeyBox(why){
+  if(document.getElementById("nlKeyBox"))return;
+  const mk=()=>{if(!document.body)return setTimeout(mk,200);
+    const d=document.createElement("div");d.id="nlKeyBox";
+    d.style.cssText="position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483000;background:#2a1215;border:1px solid #e5484d;color:#fff;padding:10px 12px;border-radius:10px;font:14px/1.4 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.5)";
+    d.innerHTML='<b>Dashboard key match nahi hui.</b> <span id="nlKeyMsg"></span><form id="nlKeyForm" style="display:flex;gap:6px;margin-top:8px"><input id="nlKeyIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sahi key yahan paste karein" style="flex:1;min-width:0;padding:8px;border-radius:6px;border:1px solid #666;background:#111;color:#fff"><button style="padding:8px 12px;border-radius:6px;border:0;background:#e5484d;color:#fff;font-weight:600">Kholo</button></form><div style="margin-top:6px;font-size:12px;opacity:.85">Ya sahi key wala purana link ek baar kholiye. <a href="'+SCRIPT_BASE+'public/" style="color:#9cf">Keyless public page</a></div>';
+    document.body.appendChild(d);
+    d.querySelector("#nlKeyMsg").textContent=why==="missing"?"Is browser mein key save nahi hai.":"Is phone/browser mein saved key purani ya galat hai (data sahi hai).";
+    d.querySelector("#nlKeyForm").addEventListener("submit",async ev=>{ev.preventDefault();
+      const inp=d.querySelector("#nlKeyIn"),k=nk(inp.value),msg=d.querySelector("#nlKeyMsg");inp.value="";
+      if(!k){msg.textContent="Ye key format sahi nahi (sirf 0-9 a-f).";return}
+      if(!lastSealed){adopt(k);location.reload();return}
+      try{await openWith(k,lastSealed);adopt(k);lastErr="";loadBundle();emit()}catch(e){msg.textContent="Ye key bhi match nahi hui. Dobara check karke daaliye."}});
+  };mk();
 }
 function accept(b){
   if(!b||!b.pushed_ms)return false;
@@ -203,13 +248,14 @@ function status(){
   const n=new Date(Date.now()+19800000),dow=n.getUTCDay(),hm=n.getUTCHours()*60+n.getUTCMinutes();
   const mkt=dow>=1&&dow<=5&&hm>=555&&hm<=930;
   return {mode:tunnelLive()?"tunnel":"github",host:tHost,ageS,pushed:b&&b.pushed,changed:b&&b.changed,
-          stale:ageS==null||(mkt&&ageS>300),mkt,err:lastErr,noTunnel:NOTUN,hasData:!!b};
+          stale:ageS==null||(mkt&&ageS>300),mkt,err:lastErr,noTunnel:NOTUN,hasData:!!b,keyBad:!b&&!keyOk&&badN>=2,keyMissing:!K};
 }
 function istHMS(iso){try{return new Date(iso).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour12:false})}catch(e){return "—"}}
 function fmtAge(s){if(s==null)return "—";s=Math.round(s);return s<90?s+"s":s<5400?Math.round(s/60)+" min":Math.round(s/3600)+" hr"}
 function badgeHTML(){
   const s=status();
   if(s.mode==="tunnel")return {cls:"ok",html:"● LIVE (tunnel) · GitHub backup "+(s.pushed?istHMS(s.pushed)+" IST":"—")};
+  if(s.keyBad)return {cls:"bad",html:"● Key purani/galat hai — neeche box mein sahi key daaliye (data theek hai)"};
   if(!s.hasData)return {cls:"warn",html:"● GitHub data load ho raha hai…"+(s.err?" ("+s.err+")":"")};
   return {cls:s.stale?"bad":"ok",html:"● GitHub · updated "+istHMS(s.pushed)+" IST · "+fmtAge(s.ageS)+" pehle"+(s.noTunnel?" · TEST: noTunnel":"")};
 }
