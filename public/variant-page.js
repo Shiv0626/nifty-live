@@ -9,7 +9,7 @@ const cl=v=>v>0?"g":v<0?"p":"dm";
 const DAILY_INDEX_BOOK_LABELS={
   EXPIRY_BASE:"INDEX_BASE",
   EXPIRY_IMP:"INDEX_IMP",
-  EXPIRY_SCALP1M:"INDEX_SCALP1M",
+  EXPIRY_SCALP1M:"INDEX_SCALP1M (SHADOW)",
   EXPIRY_BASE_OIVOL:"INDEX_BASE_OIVOL"
 };
 function dailyIndexDisplayName(key){
@@ -19,7 +19,7 @@ function dailyIndexDisplayName(key){
 function dailyIndexDisplayText(s){
   return String(s||"")
     .replace(/\bEXPIRY_BASE_OIVOL\b/g,"INDEX_BASE_OIVOL")
-    .replace(/\bEXPIRY_SCALP1M\b/g,"INDEX_SCALP1M")
+    .replace(/\bEXPIRY_SCALP1M\b/g,"INDEX_SCALP1M (SHADOW)")
     .replace(/\bEXPIRY_BASE\b/g,"INDEX_BASE")
     .replace(/\bEXPIRY_IMP\b/g,"INDEX_IMP")
     .replace(/\bexpiry paper book\b/gi,"daily index paper book");
